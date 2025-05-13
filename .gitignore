@@ -6,3 +6,5 @@
 rsconnect-python/
 debug/
 dev/
+venv/
+debug*
