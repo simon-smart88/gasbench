@@ -86,8 +86,21 @@ def get_cost_data(fuel, charge):
 def get_daily_gas_data(octopus_secrets, standing_cost, unit_cost):
   
   if [k for k, v in octopus_secrets.items() if not v]:
-    df = pd.read_csv("2020-2025_data.csv")
-    df.columns = ["index", "interval_start", "consumption"]
+    # adf = pd.read_csv("2020-2025_data.csv")
+    # adf.columns = ["index", "interval_start", "consumption"]
+    yesterday = (datetime.datetime.today()-datetime.timedelta(1)).strftime("%Y-%m-%d")
+    payload = {"period_from":"2020-10-31T00:00:00Z", "period_to" : yesterday, "page_size" : 25000, "group_by" : "day","order_by" : "period"}
+    session = requests.Session()
+    session.auth = (octopus_secrets["key"], "")
+    gas_point = octopus_secrets["gas_point"]
+    gas_meter = octopus_secrets["gas_meter"]
+    daily_gas_req = session.get(url=f"https://api.octopus.energy/v1/gas-meter-points/{gas_point}/meters/{gas_meter}/consumption/", params = payload).json()
+    df = pd.json_normalize(daily_gas_req["results"])
+    df["interval_start"] = pd.to_datetime(df["interval_start"].str.split("T").str[0])
+    df = df.drop([ "interval_end"], axis = 1)
+    # df = pd.concat([df, adf])
+    # df = df.drop_duplicates()
+    
   else:
     yesterday = (datetime.datetime.today()-datetime.timedelta(1)).strftime("%Y-%m-%d")
     payload = {"period_from":"2020-10-31T00:00:00Z", "period_to" : yesterday, "page_size" : 25000, "group_by" : "day","order_by" : "period"}

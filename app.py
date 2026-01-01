@@ -34,6 +34,7 @@ app_ui = ui.page_fluid(
     ui.nav_panel("Benchmarking", 
       ui.layout_sidebar(
         ui.sidebar(
+          ui.tags.div({"style": "display:none"}, ui.input_text("fetch_temp", "", "")),
           ui.input_slider("floor_area", "What is your floor area in square metres?", min = 1, max = 300, step = 1, value = 70),
           ui.input_slider("occupants", "How many people live in your property?", min = 1, max = 10, step = 1, value = 2),
           ui.input_select("start_month", "Which month do you switch on your heating?", choices = month_list[8:11], selected = 2),
@@ -112,14 +113,14 @@ app_ui = ui.page_fluid(
         ui.layout_columns(
           ui.card(
             ui.tags.details(
-              ui.tags.summary("Recent gas use"),
+              ui.tags.summary(" Recent gas use"),
               ui.markdown("How your recent daily gas use compares to what is expected given your own response to temperature last year and this year's temperatures.")
             ),
             output_widget("compare_recent_days_fig")
           ),
           ui.card(
             ui.tags.details(
-              ui.tags.summary("Heating demand relative to standards"),
+              ui.tags.summary(" Heating demand relative to standards"),
               ui.markdown("How your estimated heating use in the previous heating season compares to various building standards. These typically assume that homes are heated to a constant temperature of 20 to 21°C")
             ),
           output_widget("heating_demand_benchmark_fig")
@@ -166,10 +167,10 @@ def server(input, output, session):
   
   @reactive.calc
   def octopus_secrets():
-    # if input.octopus_key() == "" or input.octopus_gas_point() == "" or input.octopus_gas_meter() == "":
-    #   octopus_secrets = {"key": os.getenv("OCTOPUS_KEY"), "gas_point": os.getenv("OCTOPUS_GAS_POINT"), "gas_meter": os.getenv("OCTOPUS_GAS_METER")}
-    # else:
-    octopus_secrets = {"key": input.octopus_key(), "gas_point": input.octopus_gas_point(), "gas_meter": input.octopus_gas_meter()}
+    if input.octopus_key() == "" or input.octopus_gas_point() == "" or input.octopus_gas_meter() == "":
+      octopus_secrets = {"key": os.getenv("OCTOPUS_KEY"), "gas_point": os.getenv("OCTOPUS_GAS_POINT"), "gas_meter": os.getenv("OCTOPUS_GAS_METER")}
+    else:
+      octopus_secrets = {"key": input.octopus_key(), "gas_point": input.octopus_gas_point(), "gas_meter": input.octopus_gas_meter()}
     return octopus_secrets
   
   @reactive.calc
@@ -236,10 +237,13 @@ def server(input, output, session):
     this_year = overall_typical_gas_data()["cum"][current_dos()]
     total_typical = (typical_gas_sum() * n_years) + this_year
     total_actual = daily_gas_data()["consumption"].sum()
+    ui.update_text("fetch_temp", value = input.fetch_temp() + "i")
     return total_typical - total_actual
   
   @reactive.calc
+  @reactive.event(input.fetch_temp, input.postcode)
   def climate_data():
+    req(input.fetch_temp() != "")
     yesterday = (datetime.datetime.today()-datetime.timedelta(1)).strftime("%Y-%m-%d")
     climate_data = fx.get_climate_data(postcode(), "2020-11-01", yesterday)
     return pd.merge(daily_gas_data(), climate_data, right_index = True, left_index = True)
